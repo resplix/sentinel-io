@@ -130,3 +130,45 @@ pub(crate) fn disk_space_sample(directory: &std::path::Path) -> io::Result<crate
     }
     Ok(crate::DiskSpaceSample { available_bytes })
 }
+
+pub(crate) fn install_shutdown_handlers() -> io::Result<()> {
+    use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+
+    // SAFETY: The callback has the required ABI and remains valid for the
+    // lifetime of the process.
+    if unsafe { SetConsoleCtrlHandler(Some(console_interrupt), 1) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+extern "system" fn console_interrupt(event: u32) -> i32 {
+    use crate::signal::{ShutdownSignal, record};
+    use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT};
+
+    let signal = match event {
+        CTRL_C_EVENT => ShutdownSignal::Interrupt,
+        CTRL_BREAK_EVENT => ShutdownSignal::ConsoleBreak,
+        _ => return 0,
+    };
+    record(signal);
+    1
+}
+
+#[cfg(test)]
+mod signal_tests {
+    use super::*;
+    use crate::{ShutdownSignal, ShutdownSignals};
+    use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, CTRL_CLOSE_EVENT};
+
+    #[test]
+    fn console_interrupts_latch_the_first_request_and_leave_close_unhandled() -> io::Result<()> {
+        let signals = ShutdownSignals::install()?;
+        assert_eq!(console_interrupt(CTRL_CLOSE_EVENT), 0);
+        assert_eq!(signals.received(), None);
+        assert_eq!(console_interrupt(CTRL_BREAK_EVENT), 1);
+        assert_eq!(console_interrupt(CTRL_C_EVENT), 1);
+        assert_eq!(signals.received(), Some(ShutdownSignal::ConsoleBreak));
+        Ok(())
+    }
+}
