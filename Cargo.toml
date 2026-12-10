@@ -1,12 +1,15 @@
 [package]
 name = "sentinel-io"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 description = "Runtime fault detection and health monitoring for infrastructure applications."
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/resplix/sentinel-io"
-autoexamples = false
+readme = "README.md"
 autobenches = false
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+socket2 = { version = "0.6.5", features = ["all"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc = "0.2"
