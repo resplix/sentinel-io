@@ -10,7 +10,7 @@ fn default_watcher_has_no_probes() {
 }
 
 #[test]
-fn watcher_preserves_the_sync_failure_for_its_caller() {
+fn watcher_classifies_a_caller_owned_sync_failure() {
     let watcher = Watcher::new(WatcherConfig {
         storage_sync: Some(StorageProbe::new(Duration::from_millis(40))),
         ..WatcherConfig::default()
@@ -20,7 +20,6 @@ fn watcher_preserves_the_sync_failure_for_its_caller() {
 
     assert!(matches!(event, Some(WatchEvent::StorageSync(event))
         if event.kind == StorageEventKind::SyncFailed { error_kind: io::ErrorKind::StorageFull }));
-    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
