@@ -10,6 +10,7 @@ mod watcher;
 
 pub use config::{DiskWatch, WatcherConfig};
 pub use probe::disk::{DiskSpaceEvent, DiskSpaceSample};
+pub use probe::keepalive::TcpKeepaliveConfig;
 pub use probe::memory::{
     MacosMemoryPressure, MemoryEvent, MemoryProbe, MemorySample, MemoryTrigger,
 };
