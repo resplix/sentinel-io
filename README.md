@@ -100,16 +100,51 @@ if let Some(event) = memory.poll()? {
 # }
 ```
 
+## Watch for degradation and shutdown
+
+`Watcher` polls configured memory, disk, and TCP probes on the caller's
+schedule. Each poll returns structured events and sampling failures. A
+failed probe leaves the other probes available. For storage sync events,
+pass the measured duration and I/O result to `Watcher::observe_sync`.
+
+Call `ShutdownSignals::install` once during CLI startup to take ownership of
+SIGINT and SIGTERM on Linux/macOS or Ctrl+C and Ctrl+Break on Windows. The
+first request is latched for the process lifetime. A watcher reports it once
+and stops polling. Install before starting worker threads or registering
+other handlers. Windows console close, logoff, and service stop use different
+lifecycle mechanisms.
+
+```no_run
+use sentinel_io::{DiskWatch, ShutdownSignals, WatchEvent, Watcher, WatcherConfig};
+
+# fn main() -> std::io::Result<()> {
+let mut watcher = Watcher::new(WatcherConfig {
+    disk: Some(DiskWatch {
+        directory: "./data".into(),
+        minimum_available_bytes: 512 * 1024 * 1024,
+    }),
+    ..WatcherConfig::default()
+});
+watcher.watch_shutdown(ShutdownSignals::install()?);
+
+for event in watcher.poll() {
+    match event {
+        WatchEvent::Shutdown(signal) => {
+            eprintln!("shutdown requested: {signal:?}");
+            // Stop accepting work, flush checkpoints, and exit.
+        }
+        event => eprintln!("{event:?}"),
+    }
+}
+# Ok(())
+# }
+```
+
 ## Planned capabilities
 
 ### Additional network monitoring
 - TCP keepalive configuration.
 - Platform-specific network telemetry adapters.
-
-### Process monitoring
-- SIGINT and SIGTERM handling.
-- Graceful shutdown notifications.
-- Structured degradation events.
 
 ## Architecture
 
@@ -154,7 +189,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Storage sync observation, TCP telemetry, memory pressure, and disk-space monitoring are implemented for Linux, macOS, and Windows. Process monitoring and additional network probes are planned.
+Early development. Storage sync observation, TCP telemetry, memory pressure, and disk-space monitoring are implemented for Linux, macOS, and Windows. Shutdown signals and caller-driven degradation polling are implemented. Additional network probes are planned.
 
 ## License
 
