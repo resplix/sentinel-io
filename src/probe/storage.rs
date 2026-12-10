@@ -63,11 +63,7 @@ impl StorageProbe {
     ///
     /// Failed syncs emit a single failure event even if they exceed the latency
     /// threshold. The event still includes the elapsed time.
-    pub fn observe_sync(
-        &self,
-        elapsed: Duration,
-        result: &io::Result<()>,
-    ) -> Option<StorageEvent> {
+    pub fn observe_sync(&self, elapsed: Duration, result: &io::Result<()>) -> Option<StorageEvent> {
         let kind = match result {
             Err(error) => StorageEventKind::SyncFailed {
                 error_kind: error.kind(),

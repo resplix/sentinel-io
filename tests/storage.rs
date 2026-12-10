@@ -7,7 +7,10 @@ fn successful_syncs_emit_at_and_above_the_threshold() {
     let threshold = Duration::from_millis(20);
     let probe = StorageProbe::new(threshold);
 
-    assert_eq!(probe.observe_sync(threshold - Duration::from_nanos(1), &Ok(())), None);
+    assert_eq!(
+        probe.observe_sync(threshold - Duration::from_nanos(1), &Ok(())),
+        None
+    );
 
     for elapsed in [threshold, threshold + Duration::from_nanos(1)] {
         assert_eq!(
