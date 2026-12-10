@@ -19,6 +19,32 @@ Infrastructure systems operate under imperfect conditions:
 
 Rather than implementing independent health-monitoring mechanisms in every infrastructure project, `sentinel-io` aims to provide a reusable detection boundary.
 
+## Observe a storage sync
+
+`StorageProbe` emits a structured event for a sync failure or for a successful
+sync that reaches the configured latency threshold. The caller gets the original
+I/O result and can forward the event to its own logs or metrics.
+
+```rust
+use std::{fs::File, io, time::Duration};
+
+use sentinel_io::StorageProbe;
+
+fn sync_segment(segment: &File, probe: &StorageProbe) -> io::Result<()> {
+    let observation = probe.sync_data(segment);
+    if let Some(event) = observation.event {
+        eprintln!("segment sync: {event:?}");
+    }
+    observation.result
+}
+
+let probe = StorageProbe::new(Duration::from_millis(50));
+# let _ = (probe, sync_segment);
+```
+
+Use `measure_sync` to wrap an existing synchronous storage operation or
+`observe_sync` to classify a duration and result measured by the caller.
+
 ## Planned capabilities
 
 ### Network monitoring
@@ -28,9 +54,7 @@ Rather than implementing independent health-monitoring mechanisms in every infra
 - Connection degradation detection.
 - Platform-specific network telemetry adapters.
 
-### Storage monitoring
-- `sync_data()` latency observation.
-- Storage synchronization delay detection.
+### Additional storage monitoring
 - Available disk-space monitoring.
 - Storage pressure events.
 
@@ -88,7 +112,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Platform coverage, detection accuracy, and runtime overhead require validation.
+Early development. Storage sync observation is implemented. Network, memory, process, and disk-space probes are planned.
 
 ## License
 
