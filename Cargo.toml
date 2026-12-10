@@ -1,0 +1,9 @@
+[package]
+name = "sentinel-io"
+version = "0.1.0"
+edition = "2024"
+description = "Runtime fault detection and health monitoring for infrastructure applications."
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/resplix/sentinel-io"
+autoexamples = false
+autobenches = false
