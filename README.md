@@ -45,13 +45,19 @@ let probe = StorageProbe::new(Duration::from_millis(50));
 Use `measure_sync` to wrap an existing synchronous storage operation or
 `observe_sync` to classify a duration and result measured by the caller.
 
+## Observe a TCP connection
+
+On Linux, `TcpSample::read` reads a connected `TcpStream` using `TCP_INFO`.
+It reports packets awaiting acknowledgment, cumulative retransmissions, and the
+kernel's smoothed round-trip time when available. `TcpThresholds::events`
+evaluates a sample against caller-selected thresholds. Evaluate retransmissions
+over consecutive samples on the same connection, and reset the baseline on
+reconnect. The caller chooses the sampling interval and what to do with events.
+
 ## Planned capabilities
 
-### Network monitoring
+### Additional network monitoring
 - TCP keepalive configuration.
-- Linux TCP_INFO telemetry.
-- Retransmission and unacknowledged packet monitoring.
-- Connection degradation detection.
 - Platform-specific network telemetry adapters.
 
 ### Additional storage monitoring
@@ -112,7 +118,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Storage sync observation is implemented. Network, memory, process, and disk-space probes are planned.
+Early development. Storage sync observation and Linux TCP telemetry are implemented. Memory, process, disk-space, and additional network probes are planned.
 
 ## License
 
