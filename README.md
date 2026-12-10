@@ -7,6 +7,16 @@
 
 The goal is to help storage engines, replication workers, WAL implementations, and distributed infrastructure react to deteriorating operating conditions before they become unrecoverable failures.
 
+## Installation
+
+The crates.io package is named `resplix-sentinel-io`. The Rust library
+is named `sentinel_io`. Once v1 is published, add this dependency.
+
+```toml
+[dependencies]
+sentinel_io = { package = "resplix-sentinel-io", version = "1" }
+```
+
 ## Motivation
 
 Infrastructure systems operate under imperfect conditions:

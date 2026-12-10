@@ -1,7 +1,8 @@
 # Release validation
 
 Build and test the candidate on Linux, macOS, and Windows. The CI matrix
-runs the actual socket and filesystem probes on each OS, and runs Unix
+uses the standard `macos-15` Apple Silicon image alongside Linux and Windows.
+It runs actual socket and filesystem probes on each OS, and runs Unix
 signal delivery in child processes. The Windows unit test checks the
 console handler mapping. A Windows console smoke test should confirm
 Ctrl+C and Ctrl+Break delivery on the release candidate.
@@ -21,7 +22,8 @@ cargo publish --dry-run
 
 Once the candidate passes native validation, set the stable version in
 `Cargo.toml`, check the package again, and publish from a clean checkout.
-Use a crates.io account authorized to create or publish the crate. For a
+Publish the `resplix-sentinel-io` package. Its Rust library target is
+`sentinel_io`. Use a crates.io account authorized to create or publish the package. For a
 first release, authenticate through Cargo and publish the crate manually.
 Create the matching Git tag for the published commit. Configure crates.io
 Trusted Publishing for subsequent releases after the crate exists.
