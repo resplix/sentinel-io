@@ -65,6 +65,24 @@ the baseline on reconnect. The caller chooses the sampling interval and
 handles socket I/O errors and timeouts. Passive TCP metrics depend on traffic
 and can stay unchanged during an idle disconnect.
 
+Use `TcpKeepaliveConfig` to enable kernel keepalive and set the idle and
+probe interval on each new socket. Both values are positive whole seconds.
+The OS controls the retry count and surfaces a dead connection through
+normal socket I/O.
+
+```rust,no_run
+use std::{net::TcpStream, time::Duration};
+
+use sentinel_io::TcpKeepaliveConfig;
+
+# fn main() -> std::io::Result<()> {
+let stream = TcpStream::connect("127.0.0.1:9000")?;
+TcpKeepaliveConfig::new(Duration::from_secs(30), Duration::from_secs(5))?
+    .apply(&stream)?;
+# Ok(())
+# }
+```
+
 ## Observe memory and disk pressure
 
 | Platform | System memory pressure | Available filesystem space |
@@ -140,12 +158,6 @@ for event in watcher.poll() {
 # }
 ```
 
-## Planned capabilities
-
-### Additional network monitoring
-- TCP keepalive configuration.
-- Platform-specific network telemetry adapters.
-
 ## Architecture
 
 ```text
@@ -189,7 +201,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Storage sync observation, TCP telemetry, memory pressure, and disk-space monitoring are implemented for Linux, macOS, and Windows. Shutdown signals and caller-driven degradation polling are implemented. Additional network probes are planned.
+The first stable release is in validation. See the [operating guide](docs/operations.md) for integration details and the [release guide](docs/releasing.md) for verification steps. The project uses current stable Rust for its platform checks.
 
 ## License
 
