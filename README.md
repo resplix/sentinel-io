@@ -65,21 +65,46 @@ the baseline on reconnect. The caller chooses the sampling interval and
 handles socket I/O errors and timeouts. Passive TCP metrics depend on traffic
 and can stay unchanged during an idle disconnect.
 
+## Observe memory and disk pressure
+
+| Platform | System memory pressure | Available filesystem space |
+| --- | --- | --- |
+| Linux | PSI `some` and `full` 10-second averages | `statvfs` |
+| macOS | Kernel normal, warning, and critical pressure levels | `statvfs` |
+| Windows | System low-memory condition | `GetDiskFreeSpaceExW` |
+
+`MemoryProbe` uses the OS pressure condition on macOS and Windows. Enable Linux
+events by choosing PSI thresholds in percent. Linux also supports sampling an
+explicit cgroup v2 directory with `MemorySample::read_cgroup`.
+
+`DiskSpaceSample::read` samples the filesystem containing an existing
+directory. Pass the directory that holds your WAL or output files, since
+mounts can have different free space. Compare the available bytes with your
+minimum using `low_space`. Use `StorageProbe` for errors and latency on actual
+sync operations.
+
+```no_run
+use sentinel_io::{DiskSpaceSample, MemoryProbe};
+
+# fn main() -> std::io::Result<()> {
+let available = DiskSpaceSample::read("./data")?;
+if let Some(event) = available.low_space(512 * 1024 * 1024) {
+    eprintln!("low disk space: {event:?}");
+}
+
+let memory = MemoryProbe::new(Some(10.0), Some(5.0))?;
+if let Some(event) = memory.poll()? {
+    eprintln!("memory pressure: {event:?}");
+}
+# Ok(())
+# }
+```
+
 ## Planned capabilities
 
 ### Additional network monitoring
 - TCP keepalive configuration.
 - Platform-specific network telemetry adapters.
-
-### Additional storage monitoring
-- Available disk-space monitoring.
-- Storage pressure events.
-
-### Memory monitoring
-- Linux Pressure Stall Information (PSI).
-- cgroups v2 memory pressure.
-- Platform-specific memory notifications.
-- Configurable memory thresholds.
 
 ### Process monitoring
 - SIGINT and SIGTERM handling.
@@ -129,7 +154,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Storage sync observation and TCP telemetry for Linux, macOS, and Windows are implemented. Memory, process, disk-space, and additional network probes are planned.
+Early development. Storage sync observation, TCP telemetry, memory pressure, and disk-space monitoring are implemented for Linux, macOS, and Windows. Process monitoring and additional network probes are planned.
 
 ## License
 
