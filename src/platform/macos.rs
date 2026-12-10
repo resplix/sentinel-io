@@ -46,3 +46,46 @@ pub(crate) fn tcp_sample(stream: &TcpStream) -> io::Result<TcpSample> {
         ..TcpSample::default()
     })
 }
+
+pub(crate) fn memory_sample() -> io::Result<crate::MemorySample> {
+    use crate::{MacosMemoryPressure, MemorySample};
+
+    const NORMAL: u32 = 1;
+    const WARNING: u32 = 2;
+    const CRITICAL: u32 = 4;
+
+    let mut level = 0_u32;
+    let mut len = size_of::<u32>();
+    // SAFETY: The name is NUL-terminated. The output buffer is writable for
+    // len bytes. A null input pointer and zero input size request a read.
+    let status = unsafe {
+        libc::sysctlbyname(
+            c"kern.memorystatus_vm_pressure_level".as_ptr(),
+            (&raw mut level).cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if status != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if len != size_of::<u32>() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid macOS memory pressure response length",
+        ));
+    }
+    let level = match level {
+        NORMAL => MacosMemoryPressure::Normal,
+        WARNING => MacosMemoryPressure::Warning,
+        CRITICAL => MacosMemoryPressure::Critical,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unrecognized macOS memory pressure level",
+            ));
+        }
+    };
+    Ok(MemorySample::Macos { level })
+}

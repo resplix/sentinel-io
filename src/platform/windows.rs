@@ -65,3 +65,68 @@ pub(crate) fn tcp_sample(stream: &TcpStream) -> io::Result<TcpSample> {
         ..TcpSample::default()
     })
 }
+
+pub(crate) fn memory_sample() -> io::Result<crate::MemorySample> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+
+    use windows_sys::Win32::System::Memory::{
+        CreateMemoryResourceNotification, LowMemoryResourceNotification,
+        QueryMemoryResourceNotification,
+    };
+
+    // SAFETY: This call takes a valid memory resource notification type.
+    let handle = unsafe { CreateMemoryResourceNotification(LowMemoryResourceNotification) };
+    if handle.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: The successful call returned an owned handle closed by CloseHandle.
+    let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+    let mut low_memory = 0;
+    // SAFETY: The handle remains live and the output is writable as a BOOL.
+    if unsafe { QueryMemoryResourceNotification(handle.as_raw_handle(), &mut low_memory) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(crate::MemorySample::Windows {
+        low_memory: low_memory != 0,
+    })
+}
+
+pub(crate) fn disk_space_sample(directory: &std::path::Path) -> io::Result<crate::DiskSpaceSample> {
+    use std::{
+        os::windows::ffi::OsStrExt,
+        path::{Component, Prefix},
+    };
+
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+    let mut path: Vec<u16> = directory.as_os_str().encode_wide().collect();
+    if path.is_empty() || path.contains(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "directory must be nonempty and contain no NUL",
+        ));
+    }
+    const BACKSLASH: u16 = b'\\' as u16;
+    const SLASH: u16 = b'/' as u16;
+    if matches!(directory.components().next(),
+        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    ) {
+        // The Windows API requires UNC names to end with a backslash.
+        if path.last() == Some(&SLASH) {
+            path.pop();
+        }
+        if path.last() != Some(&BACKSLASH) {
+            path.push(BACKSLASH);
+        }
+    }
+    path.push(0);
+    let mut available_bytes = 0;
+    // SAFETY: The path is NUL-terminated. The first output is writable and
+    // the two unused outputs are optional.
+    let status =
+        unsafe { GetDiskFreeSpaceExW(path.as_ptr(), &mut available_bytes, null_mut(), null_mut()) };
+    if status == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(crate::DiskSpaceSample { available_bytes })
+}
