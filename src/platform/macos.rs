@@ -49,22 +49,6 @@ fn decode_tcp_sample(info: &[u8; TCP_INFO_PREFIX_LEN]) -> TcpSample {
     }
 }
 
-#[cfg(test)]
-mod tcp_tests {
-    use super::*;
-
-    #[test]
-    fn decodes_the_darwin_tcp_info_prefix() {
-        let mut info = [0_u8; 80];
-        info[44..48].copy_from_slice(&7_u32.to_ne_bytes());
-        info[72..80].copy_from_slice(&5_000_000_000_u64.to_ne_bytes());
-
-        let sample = decode_tcp_sample(&info);
-        assert_eq!(sample.smoothed_rtt, Some(Duration::from_millis(7)));
-        assert_eq!(sample.retransmitted_bytes, Some(5_000_000_000));
-    }
-}
-
 pub(crate) fn memory_sample() -> io::Result<crate::MemorySample> {
     use crate::{MacosMemoryPressure, MemorySample};
 
@@ -106,4 +90,20 @@ pub(crate) fn memory_sample() -> io::Result<crate::MemorySample> {
         }
     };
     Ok(MemorySample::Macos { level })
+}
+
+#[cfg(test)]
+mod tcp_tests {
+    use super::*;
+
+    #[test]
+    fn decodes_the_darwin_tcp_info_prefix() {
+        let mut info = [0_u8; 80];
+        info[44..48].copy_from_slice(&7_u32.to_ne_bytes());
+        info[72..80].copy_from_slice(&5_000_000_000_u64.to_ne_bytes());
+
+        let sample = decode_tcp_sample(&info);
+        assert_eq!(sample.smoothed_rtt, Some(Duration::from_millis(7)));
+        assert_eq!(sample.retransmitted_bytes, Some(5_000_000_000));
+    }
 }
