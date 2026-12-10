@@ -10,7 +10,7 @@ The goal is to help storage engines, replication workers, WAL implementations, a
 ## Installation
 
 The crates.io package is named `resplix-sentinel-io`. The Rust library
-is named `sentinel_io`. Once v1 is published, add this dependency.
+is named `sentinel_io`. Add the v1 dependency from crates.io.
 
 ```toml
 [dependencies]
@@ -211,7 +211,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-The first stable release is in validation. See the [operating guide](docs/operations.md) for integration details and the [release guide](docs/releasing.md) for verification steps. The project uses current stable Rust for its platform checks.
+See the [operating guide](docs/operations.md) for integration details and the [release guide](docs/releasing.md) for verification steps. The project uses current stable Rust for its platform checks.
 
 ## License
 
