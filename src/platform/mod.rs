@@ -29,3 +29,12 @@ pub(crate) use macos::memory_sample;
 pub(crate) use unix_disk::disk_space_sample;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{disk_space_sample, memory_sample};
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[allow(unsafe_code)]
+mod unix_signal;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) use unix_signal::install_shutdown_handlers;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::install_shutdown_handlers;
