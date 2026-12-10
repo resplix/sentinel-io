@@ -47,12 +47,23 @@ Use `measure_sync` to wrap an existing synchronous storage operation or
 
 ## Observe a TCP connection
 
-On Linux, `TcpSample::read` reads a connected `TcpStream` using `TCP_INFO`.
-It reports packets awaiting acknowledgment, cumulative retransmissions, and the
-kernel's smoothed round-trip time when available. `TcpThresholds::events`
-evaluates a sample against caller-selected thresholds. Evaluate retransmissions
-over consecutive samples on the same connection, and reset the baseline on
-reconnect. The caller chooses the sampling interval and what to do with events.
+`TcpSample::read` reads TCP telemetry from a connected `TcpStream`. Available
+counters depend on the platform and are represented as `Some(count)` even
+when the count is zero.
+
+| Platform | Native interface | Counters available |
+| --- | --- | --- |
+| Linux | `TCP_INFO` | Unacknowledged packets and retransmitted packets |
+| macOS | `TCP_CONNECTION_INFO` | Retransmitted bytes |
+| Windows 10 1703 or later | WinSock `SIO_TCP_INFO` | Unacknowledged bytes and retransmitted bytes |
+
+All three backends expose the kernel's RTT estimate when available.
+`TcpThresholds::events` reports when a configured counter reaches its
+threshold. Configure packet and byte thresholds in their own units. Evaluate
+retransmissions over consecutive samples on the same connection, and reset
+the baseline on reconnect. The caller chooses the sampling interval and
+handles socket I/O errors and timeouts. Passive TCP metrics depend on traffic
+and can stay unchanged during an idle disconnect.
 
 ## Planned capabilities
 
@@ -118,7 +129,7 @@ The library reports conditions. The consuming application decides whether to flu
 
 ## Development status
 
-Early development. Storage sync observation and Linux TCP telemetry are implemented. Memory, process, disk-space, and additional network probes are planned.
+Early development. Storage sync observation and TCP telemetry for Linux, macOS, and Windows are implemented. Memory, process, disk-space, and additional network probes are planned.
 
 ## License
 
