@@ -1,13 +1,19 @@
-use std::{io, mem::MaybeUninit, net::TcpStream, num::NonZeroU32, os::fd::AsRawFd, time::Duration};
+use std::{io, net::TcpStream, num::NonZeroU32, os::fd::AsRawFd, time::Duration};
 
 use crate::TcpSample;
 
-pub(crate) fn tcp_sample(stream: &TcpStream) -> io::Result<TcpSample> {
-    let mut info = MaybeUninit::<libc::tcp_connection_info>::zeroed();
-    let mut len = size_of::<libc::tcp_connection_info>() as libc::socklen_t;
+// The public XNU TCP_CONNECTION_INFO layout packs the TCP Fast Open flags
+// into one u32. Read only the documented prefix through txretransmitbytes.
+const SRTT_OFFSET: usize = 44;
+const TX_RETRANSMIT_BYTES_OFFSET: usize = 72;
+const TCP_INFO_PREFIX_LEN: usize = TX_RETRANSMIT_BYTES_OFFSET + size_of::<u64>();
 
-    // SAFETY: The stream keeps the fd open. The kernel receives writable,
-    // suitably aligned storage and the size it may write.
+pub(crate) fn tcp_sample(stream: &TcpStream) -> io::Result<TcpSample> {
+    let mut info = [0_u8; TCP_INFO_PREFIX_LEN];
+    let mut len = info.len() as libc::socklen_t;
+
+    // SAFETY: The stream keeps the fd open, the byte buffer is writable for
+    // the supplied length, and the kernel copies the prefix into the buffer.
     let result = unsafe {
         libc::getsockopt(
             stream.as_raw_fd(),
@@ -20,31 +26,43 @@ pub(crate) fn tcp_sample(stream: &TcpStream) -> io::Result<TcpSample> {
     if result != 0 {
         return Err(io::Error::last_os_error());
     }
-
-    let required_len =
-        std::mem::offset_of!(libc::tcp_connection_info, tcpi_txretransmitbytes) + size_of::<u64>();
-    if (len as usize) < required_len {
+    if (len as usize) < TCP_INFO_PREFIX_LEN {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "TCP_CONNECTION_INFO response is too short for the required counters",
         ));
     }
+    Ok(decode_tcp_sample(&info))
+}
 
-    // SAFETY: The returned prefix includes both fields we read. The kernel
-    // may return more or less of the struct, so only read those fields.
-    let (retransmitted_bytes, rtt_ms) = unsafe {
-        let info = info.as_ptr();
-        (
-            (&raw const (*info).tcpi_txretransmitbytes).read(),
-            (&raw const (*info).tcpi_srtt).read(),
-        )
-    };
+fn decode_tcp_sample(info: &[u8; TCP_INFO_PREFIX_LEN]) -> TcpSample {
+    let mut rtt_ms = [0; size_of::<u32>()];
+    rtt_ms.copy_from_slice(&info[SRTT_OFFSET..SRTT_OFFSET + size_of::<u32>()]);
+    let mut retransmitted = [0; size_of::<u64>()];
+    retransmitted.copy_from_slice(&info[TX_RETRANSMIT_BYTES_OFFSET..]);
 
-    Ok(TcpSample {
-        retransmitted_bytes: Some(retransmitted_bytes),
-        smoothed_rtt: NonZeroU32::new(rtt_ms).map(|ms| Duration::from_millis(u64::from(ms.get()))),
+    TcpSample {
+        retransmitted_bytes: Some(u64::from_ne_bytes(retransmitted)),
+        smoothed_rtt: NonZeroU32::new(u32::from_ne_bytes(rtt_ms))
+            .map(|ms| Duration::from_millis(u64::from(ms.get()))),
         ..TcpSample::default()
-    })
+    }
+}
+
+#[cfg(test)]
+mod tcp_tests {
+    use super::*;
+
+    #[test]
+    fn decodes_the_darwin_tcp_info_prefix() {
+        let mut info = [0_u8; 80];
+        info[44..48].copy_from_slice(&7_u32.to_ne_bytes());
+        info[72..80].copy_from_slice(&5_000_000_000_u64.to_ne_bytes());
+
+        let sample = decode_tcp_sample(&info);
+        assert_eq!(sample.smoothed_rtt, Some(Duration::from_millis(7)));
+        assert_eq!(sample.retransmitted_bytes, Some(5_000_000_000));
+    }
 }
 
 pub(crate) fn memory_sample() -> io::Result<crate::MemorySample> {
