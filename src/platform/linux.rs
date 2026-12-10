@@ -33,9 +33,10 @@ pub(crate) fn tcp_sample(stream: &std::net::TcpStream) -> io::Result<TcpSample> 
     // every field we read, and zero initialization covers any remaining fields.
     let info = unsafe { info.assume_init() };
     Ok(TcpSample {
-        unacked_packets: info.tcpi_unacked,
-        total_retransmissions: info.tcpi_total_retrans,
+        unacked_packets: Some(u64::from(info.tcpi_unacked)),
+        retransmitted_packets: Some(u64::from(info.tcpi_total_retrans)),
         smoothed_rtt: std::num::NonZeroU32::new(info.tcpi_rtt)
             .map(|micros| std::time::Duration::from_micros(u64::from(micros.get()))),
+        ..TcpSample::default()
     })
 }
