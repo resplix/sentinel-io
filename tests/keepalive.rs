@@ -35,7 +35,45 @@ fn keepalive_updates_the_connected_socket() -> io::Result<()> {
 
     TcpKeepaliveConfig::new(idle, interval)?.apply(&client)?;
     assert!(socket.keepalive()?);
-    assert_eq!(socket.tcp_keepalive_time()?, idle);
-    assert_eq!(socket.tcp_keepalive_interval()?, interval);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        assert_eq!(socket.tcp_keepalive_time()?, idle);
+        assert_eq!(socket.tcp_keepalive_interval()?, interval);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Networking::WinSock::{TCP_KEEPIDLE, TCP_KEEPINTVL};
+
+        assert_eq!(winsock_keepalive_seconds(&client, TCP_KEEPIDLE)?, idle);
+        assert_eq!(winsock_keepalive_seconds(&client, TCP_KEEPINTVL)?, interval);
+    }
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn winsock_keepalive_seconds(stream: &std::net::TcpStream, option: i32) -> io::Result<Duration> {
+    use std::os::windows::io::AsRawSocket;
+    use windows_sys::Win32::Networking::WinSock::{
+        IPPROTO_TCP, SOCKET, SOCKET_ERROR, WSAGetLastError, getsockopt,
+    };
+
+    let mut seconds = 0_u32;
+    let mut len = size_of::<u32>() as i32;
+    // SAFETY: The stream keeps the handle open. Winsock writes into a DWORD
+    // output buffer and updates its length.
+    let result = unsafe {
+        getsockopt(
+            stream.as_raw_socket() as SOCKET,
+            IPPROTO_TCP,
+            option,
+            (&raw mut seconds).cast(),
+            &mut len,
+        )
+    };
+    if result == SOCKET_ERROR {
+        // SAFETY: Read the error from the calling thread immediately.
+        return Err(io::Error::from_raw_os_error(unsafe { WSAGetLastError() }));
+    }
+    assert_eq!(len as usize, size_of::<u32>());
+    Ok(Duration::from_secs(u64::from(seconds)))
 }
