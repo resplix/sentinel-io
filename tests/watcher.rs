@@ -1,8 +1,6 @@
-use std::{io, path::PathBuf, time::Duration};
+use std::{io, time::Duration};
 
-use sentinel_io::{
-    DiskWatch, StorageEventKind, StorageProbe, WatchEvent, WatchSource, Watcher, WatcherConfig,
-};
+use sentinel_io::{StorageEventKind, StorageProbe, WatchEvent, Watcher, WatcherConfig};
 
 #[test]
 fn default_watcher_has_no_probes() {
@@ -28,6 +26,9 @@ fn watcher_preserves_the_sync_failure_for_its_caller() {
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 #[test]
 fn watcher_polls_disk_space_and_reports_probe_failures() -> io::Result<()> {
+    use sentinel_io::{DiskWatch, WatchSource};
+    use std::path::PathBuf;
+
     let mut watcher = Watcher::new(WatcherConfig {
         disk: Some(DiskWatch {
             directory: std::env::current_dir()?,

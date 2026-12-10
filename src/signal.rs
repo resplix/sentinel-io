@@ -1,9 +1,6 @@
 use std::{
     io,
-    sync::{
-        Mutex,
-        atomic::{AtomicU8, Ordering},
-    },
+    sync::atomic::{AtomicU8, Ordering},
 };
 
 /// The first shutdown request received by the process.
@@ -20,7 +17,7 @@ pub enum ShutdownSignal {
 
 static FIRST_SIGNAL: AtomicU8 = AtomicU8::new(0);
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-static INSTALLED: Mutex<bool> = Mutex::new(false);
+static INSTALLED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 
 /// A handle to the process-wide shutdown signal state.
 #[derive(Debug, Clone, Copy)]
@@ -39,7 +36,9 @@ impl ShutdownSignals {
     pub fn install() -> io::Result<Self> {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
-            let mut installed = INSTALLED.lock().map_err(io::Error::other)?;
+            let mut installed = INSTALLED
+                .lock()
+                .map_err(|_| io::Error::other("shutdown handler installation lock is poisoned"))?;
             if !*installed {
                 crate::platform::install_shutdown_handlers()?;
                 *installed = true;
